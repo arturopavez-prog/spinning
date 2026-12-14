@@ -679,10 +679,15 @@ $("btnPlay").onclick=()=>{unlockAudio();if(!plan.length){build(true);if(!plan.le
     else{elapsed=0;cur=0;lastDur=0;lastPos=0;
       if(mode==="track")startTrack(0);else{loadIntoPlayer(plUri());setTimeout(requestPlay,600);}}
     requestAnimationFrame(tick);return;}const tot=plan.reduce((a,q)=>a+q.dur,0);if(elapsed>=tot)elapsed=0;playing=true;last=performance.now();requestAnimationFrame(tick);};
-function enterClass(){document.body.classList.add("classmode");document.body.classList.toggle("novideo",mode!=="youtube"&&mode!=="sp");
+// Pantalla siempre encendida durante la clase (evita que se corte Smart View al apagarse la pantalla)
+let wakeLock=null;
+async function keepAwake(){try{if("wakeLock" in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null;});}}catch(e){}}
+function releaseAwake(){try{wakeLock&&wakeLock.release();}catch(e){}wakeLock=null;}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&document.body.classList.contains("classmode"))keepAwake();});
+function enterClass(){keepAwake();document.body.classList.add("classmode");document.body.classList.toggle("novideo",mode!=="youtube"&&mode!=="sp");
   try{const el=document.documentElement;(el.requestFullscreen||el.webkitRequestFullscreen).call(el).catch(()=>{});}catch(e){}
   setTimeout(drawChart,150);}
-function exitClass(){document.body.classList.remove("classmode","novideo");
+function exitClass(){releaseAwake();document.body.classList.remove("classmode","novideo");
   try{if(document.fullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch(e){}
   setTimeout(drawChart,150);}
 $("btnExit").onclick=()=>{$("btnPause").click();exitClass();};
