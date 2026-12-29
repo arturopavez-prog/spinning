@@ -480,6 +480,7 @@ function slotsForGiven(list){
   });
 }
 function build(auto){
+  if(playing){try{$("notes").innerHTML='<div class="warn">La clase está andando: para reordenar, primero detén la clase.</div>';}catch(e){}return;}
   if(!songs.length){$("notes").innerHTML='<div class="warn">Primero carga tus canciones (paso 1).</div>';return;}
   let slots, order, targets;
   if(auto){const res=curveOrder(songs);order=res.order;slots=res.slots;targets=res.targets;}
@@ -609,6 +610,12 @@ function setPanels(i,inBlk){
   const tot=plan.reduce((a,q)=>a+q.dur,0);$("pTime").textContent=`${i+1}/${plan.length} ${p.b.name} — ${esc(p.name)} · ${fmt(elapsed)} / ${fmt(tot)}`;
 }
 function tick(now){
+  if(!playing)return;try{tickBody(now);}catch(e){try{console.error(e);}catch(_){}}schedTick();}
+let rafPending=false,lastFrame=0;
+function schedTick(){if(playing&&!rafPending){rafPending=true;requestAnimationFrame(t=>{rafPending=false;lastFrame=performance.now();tick(t);});}}
+// Vigía: si la animación se detiene (pantalla en segundo plano, Smart View, error), la clase sigue al día igual
+setInterval(()=>{if(playing&&performance.now()-lastFrame>1200){rafPending=false;lastFrame=performance.now();tick(performance.now());}},1000);
+function tickBody(now){
   if(!playing)return;const dt=(now-last)/1000;last=now;
   if(mode==="timer")elapsed+=dt;else if(mode==="youtube")elapsed=ytElapsed();else elapsed=syncedElapsed();
   const tot=plan.reduce((a,q)=>a+q.dur,0);if(elapsed>=tot){playing=false;elapsed=tot;}
@@ -617,7 +624,6 @@ function tick(now){
   if(!playing&&mode==="timer"){say("Clase terminada. ¡Bien hecho! Ahora, a estirar.");classEnded();}
   // pulso de cadencia
   const per=60/plan[L.i].cad;beatT+=dt;if(beatT>=per){beatT-=per;beat();}
-  requestAnimationFrame(tick);
 }
 function beat(){const el=$("pulse");el.classList.add("on");setTimeout(()=>el.classList.remove("on"),90);
   if(clickOn&&actx){try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=1000;g.gain.setValueAtTime(.25,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.06);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.07);}catch(e){}}}
@@ -629,14 +635,14 @@ $("btnPlay").onclick=()=>{unlockAudio();if(!plan.length){build(true);if(!plan.le
     const resume=playing===false&&elapsed>0&&elapsed<blockStart(plan.length);
     playing=true;last=performance.now();
     if(resume){try{ytP.playVideo()}catch(e){}}else{elapsed=0;ytStart(0);}
-    requestAnimationFrame(tick);return;}
+    schedTick();return;}
   if(mode!=="timer"){
     const resume=playing===false&&elapsed>0&&elapsed<blockStart(plan.length);
     playing=true;last=performance.now();
     if(resume){requestPlay();}
     else{elapsed=0;cur=0;lastDur=0;lastPos=0;
       if(mode==="track")startTrack(0);else{loadIntoPlayer(plUri());setTimeout(requestPlay,600);}}
-    requestAnimationFrame(tick);return;}const tot=plan.reduce((a,q)=>a+q.dur,0);if(elapsed>=tot)elapsed=0;playing=true;last=performance.now();requestAnimationFrame(tick);};
+    schedTick();return;}const tot=plan.reduce((a,q)=>a+q.dur,0);if(elapsed>=tot)elapsed=0;playing=true;last=performance.now();schedTick();};
 function enterClass(){document.body.classList.add("classmode");document.body.classList.toggle("novideo",mode!=="youtube");
   try{const el=document.documentElement;(el.requestFullscreen||el.webkitRequestFullscreen).call(el).catch(()=>{});}catch(e){}
   setTimeout(drawChart,150);}
